@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trading Platform 33.1.0 keyboard focus trap</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+      }
+
+      body {
+        margin: 2rem auto;
+        max-width: 860px;
+        padding: 0 1rem;
+      }
+
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+      }
+
+      #chartContainer {
+        height: 400px;
+        max-width: 800px;
+        width: 100%;
+      }
+
+      .focus-target:focus-visible {
+        background: #ffe600;
+        color: #111;
+        font-weight: 800;
+        outline: 6px solid #c000ff;
+        outline-offset: 4px;
+        box-shadow: 0 0 0 12px rgb(255 230 0 / 75%);
+        position: relative;
+        transform: scale(1.08);
+        z-index: 1;
+      }
+
+      #setupError {
+        color: #a00;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Trading Platform 33.1.0 keyboard focus trap</h1>
+    <nav aria-label="Reproduction configuration">
+      <a href="?case=reproduction" data-case="reproduction">Reproduction</a>
+      <a href="?case=legend" data-case="legend">Legend enabled</a>
+      <a href="?case=no-keyboard" data-case="no-keyboard">
+        Keyboard shortcuts disabled
+      </a>
+    </nav>
+    <p id="caseDescription"></p>
+
+    <button class="focus-target" type="button">Before chart</button>
+    <div id="chartContainer"></div>
+    <button class="focus-target" type="button">After chart</button>
+    <p id="setupError" role="alert" hidden>
+      Trading Platform files were not found. Add the licensed
+      <code>charting_library/</code> and <code>datafeeds/</code> directories
+      beside this page, then reload.
+    </p>
+
+    <script src="charting_library/charting_library.standalone.js"></script>
+    <script src="datafeeds/udf/dist/bundle.js"></script>
+    <script>
+      const cases = {
+        reproduction: {
+          description:
+            'Reproduction: accessible keyboard shortcuts enabled; legend disabled.',
+          keyboardShortcuts: true,
+          legend: false,
+        },
+        legend: {
+          description:
+            'Control: legend enabled; accessible keyboard shortcuts remain enabled.',
+          keyboardShortcuts: true,
+          legend: true,
+        },
+        'no-keyboard': {
+          description:
+            'Control: accessible keyboard shortcuts disabled; legend remains disabled.',
+          keyboardShortcuts: false,
+          legend: false,
+        },
+      };
+
+      const requestedCase = new URLSearchParams(window.location.search).get(
+        'case'
+      );
+      const activeCase = Object.hasOwn(cases, requestedCase)
+        ? requestedCase
+        : 'reproduction';
+      const configuration = cases[activeCase];
+
+      document.getElementById('caseDescription').textContent =
+        configuration.description;
+
+      document.querySelectorAll('[data-case]').forEach((link) => {
+        const caseName = link.dataset.case;
+        link.href = `?case=${caseName}`;
+        if (caseName === activeCase) {
+          link.setAttribute('aria-current', 'page');
+        }
+      });
+
+      if (
+        !window.TradingView ||
+        !window.Datafeeds?.UDFCompatibleDatafeed
+      ) {
+        document.getElementById('setupError').hidden = false;
+      } else {
+        const disabledFeatures = [
+          'header_widget',
+          'legend_widget',
+          'left_toolbar',
+          'timeframes_toolbar',
+          'context_menus',
+          'chart_scroll',
+          'chart_zoom',
+          'control_bar',
+        ];
+
+        new TradingView.widget({
+          container: 'chartContainer',
+          library_path: 'charting_library/',
+          datafeed: new Datafeeds.UDFCompatibleDatafeed(
+            'https://demo-feed-data.tradingview.com'
+          ),
+          symbol: 'AAPL',
+          interval: '1D',
+          locale: 'en',
+          autosize: true,
+          enabled_features: configuration.keyboardShortcuts
+            ? ['accessible_keyboard_shortcuts']
+            : [],
+          disabled_features: configuration.legend
+            ? disabledFeatures.filter((feature) => feature !== 'legend_widget')
+            : disabledFeatures,
+        });
+      }
+    </script>
+  </body>
+</html>
